@@ -1,6 +1,20 @@
 import streamlit as st
+import json
+import os
 
 st.set_page_config(page_title="Mairie de Songon", page_icon="🏛️", layout="wide")
+
+FICHIER_DONNEES = "employes.json"
+
+def charger_employes():
+    if os.path.exists(FICHIER_DONNEES):
+        with open(FICHIER_DONNEES, "r", encoding="utf-8") as f:
+            return json.load(f)
+    return []
+
+def sauvegarder_employes(liste):
+    with open(FICHIER_DONNEES, "w", encoding="utf-8") as f:
+        json.dump(liste, f, ensure_ascii=False, indent=4)
 
 st.markdown("""
 <style>
@@ -36,7 +50,7 @@ st.markdown("""
 if "logged_in" not in st.session_state:
     st.session_state.logged_in = False
 if "employes" not in st.session_state:
-    st.session_state.employes = []
+    st.session_state.employes = charger_employes()
 
 # ========== CONNEXION ==========
 if not st.session_state.logged_in:
@@ -60,7 +74,6 @@ if not st.session_state.logged_in:
             else:
                 st.error("Identifiant ou mot de passe incorrect")
 
-        st.info("Identifiant : **admin**  |  Mot de passe : **songon2026**")
 
 # ========== APPLICATION ==========
 else:
@@ -90,14 +103,17 @@ else:
     if menu == "🏠 Accueil":
         st.header("Bienvenue")
         st.write("Utilisez le menu à gauche pour gérer les employés de la Mairie de Songon.")
+        
+        services_uniques = len(set(emp["service"].strip().lower() for emp in st.session_state.employes))
+        
         c1, c2, c3 = st.columns(3)
         c1.metric("Employés", len(st.session_state.employes))
-        c2.metric("Services", "Plusieurs")
+        c2.metric("Services actifs", services_uniques)
         c3.metric("Statut", "En ligne")
 
     elif menu == "➕ Ajouter un employé":
         st.header("Ajouter un nouvel employé")
-        with st.form("formulaire_ajout"):
+        with st.form("formulaire_ajout", clear_on_submit=True):
             col1, col2 = st.columns(2)
             with col1:
                 nom = st.text_input("Nom *")
@@ -107,13 +123,14 @@ else:
                 telephone = st.text_input("Téléphone *")
 
             if st.form_submit_button("➕ Ajouter l'employé", use_container_width=True):
-                if nom and prenom and service and telephone:
+                if nom.strip() and prenom.strip() and service.strip() and telephone.strip():
                     st.session_state.employes.append({
-                        "nom": nom,
-                        "prenom": prenom,
-                        "service": service,
-                        "telephone": telephone
+                        "nom": nom.strip(),
+                        "prenom": prenom.strip(),
+                        "service": service.strip(),
+                        "telephone": telephone.strip()
                     })
+                    sauvegarder_employes(st.session_state.employes)
                     st.success(f"✅ {prenom} {nom} a été ajouté avec succès !")
                 else:
                     st.error("❌ Merci de remplir tous les champs obligatoires.")
@@ -141,11 +158,12 @@ else:
 
                             if st.form_submit_button("Enregistrer les modifications"):
                                 st.session_state.employes[i] = {
-                                    "nom": new_nom,
-                                    "prenom": new_prenom,
-                                    "service": new_service,
-                                    "telephone": new_tel
+                                    "nom": new_nom.strip(),
+                                    "prenom": new_prenom.strip(),
+                                    "service": new_service.strip(),
+                                    "telephone": new_tel.strip()
                                 }
+                                sauvegarder_employes(st.session_state.employes)
                                 st.success("Modifications enregistrées !")
                                 st.rerun()
 
@@ -154,17 +172,20 @@ else:
                         st.write("Cette action est irréversible.")
                         if st.button("Supprimer cet employé", key=f"suppr_{i}"):
                             del st.session_state.employes[i]
+                            sauvegarder_employes(st.session_state.employes)
                             st.success("Employé supprimé.")
                             st.rerun()
 
     elif menu == "🔍 Rechercher":
         st.header("Rechercher un employé")
-        recherche = st.text_input("Entrez un nom ou prénom")
+        recherche = st.text_input("Entrez un nom, un prénom ou un service")
 
         if recherche:
             trouves = [
                 emp for emp in st.session_state.employes
-                if recherche.lower() in emp["nom"].lower() or recherche.lower() in emp["prenom"].lower()
+                if recherche.lower() in emp["nom"].lower() 
+                or recherche.lower() in emp["prenom"].lower()
+                or recherche.lower() in emp["service"].lower()
             ]
             if not trouves:
                 st.warning("Aucun employé trouvé.")
