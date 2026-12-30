@@ -1,20 +1,25 @@
 import streamlit as st
-import json
-import os
+import firebase_admin
+from firebase_admin import credentials, firestore
 
 st.set_page_config(page_title="Mairie de Songon", page_icon="🏛️", layout="wide")
 
-FICHIER_DONNEES = "employes.json"
+# Connexion à Firebase Cloud Firestore
+if not firebase_admin._apps:
+    cred = credentials.Certificate(dict(st.secrets["firebase"]))
+    firebase_admin.initialize_app(cred)
+
+db = firestore.client()
+DOC_REF = db.collection("mairie_songon").document("employes_data")
 
 def charger_employes():
-    if os.path.exists(FICHIER_DONNEES):
-        with open(FICHIER_DONNEES, "r", encoding="utf-8") as f:
-            return json.load(f)
+    doc = DOC_REF.get()
+    if doc.exists:
+        return doc.to_dict().get("liste", [])
     return []
 
 def sauvegarder_employes(liste):
-    with open(FICHIER_DONNEES, "w", encoding="utf-8") as f:
-        json.dump(liste, f, ensure_ascii=False, indent=4)
+    DOC_REF.set({"liste": liste})
 
 st.markdown("""
 <style>
